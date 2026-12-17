@@ -1,4 +1,5 @@
 import AVFoundation
+import Combine
 import SwiftUI
 
 // Developer smoke test. Mute only this test player's output.
@@ -51,6 +52,64 @@ import SwiftUI
     check(st.time >= 1.98 && st.time < 2.55 && st.loop && st.playing, "Loop returns to A")
     st.pause()
     st.toggleLoop()
+    // Expect every refresh up to 80 Hz, and every second one on faster displays.
+    let screen = Double(NSScreen.main?.maximumFramesPerSecond ?? 60)
+    let refresh = screen / (screen / 80).rounded(.up)
+    for speed in [1, st.slowRate] {
+      st.seek(2)
+      st.setSpeed(speed)
+      await delay(250)
+      var positions = [Double]()
+      let watch = st.$time.sink { positions.append($0) }
+      st.toggle()
+      await delay(400)
+      positions.removeAll()
+      let busy = clock()
+      await delay(2000)
+      let load = Double(clock() - busy) / Double(CLOCKS_PER_SEC) / 2
+      watch.cancel()
+      st.pause()
+      let steps = zip(positions, positions.dropFirst()).map { $1 - $0 }
+      print(
+        String(
+          format: "Speed %.0f%%: tab updates %.1f/s, steps %.1f–%.1f ms, CPU %.0f%%",
+          speed * 100, Double(positions.count) / 2, (steps.min() ?? 0) * 1000,
+          (steps.max() ?? 0) * 1000, load * 100))
+      check(
+        steps.allSatisfy { $0 >= 0 } && Double(positions.count) / 2 > refresh * 0.9,
+        "Tab follows the display refresh")
+    }
+    st.setSpeed(1)
+    if let window = NSApp.windows.first(where: { $0.title == "Guitar Lessons" }) {
+      st.seek(2)
+      await delay(250)
+      st.toggle()
+      window.orderOut(nil)
+      await delay(400)
+      var positions = [Double]()
+      let watch = st.$time.sink { positions.append($0) }
+      await delay(1000)
+      watch.cancel()
+      let behind = abs(st.player.currentTime().seconds - st.time)
+      st.pause()
+      window.makeKeyAndOrderFront(nil)
+      print("Hidden window: \(positions.count) updates, \(Int(behind * 1000)) ms behind")
+      check(positions.count > 30 && behind < 0.1, "Clock runs while the window is hidden")
+    }
+    // Stop the player a second before the lesson ends.
+    st.seek(d.duration - 1.35)
+    st.player.currentItem?.forwardPlaybackEndTime = CMTime(
+      seconds: d.duration - 1, preferredTimescale: 600)
+    await delay(250)
+    st.toggle()
+    await delay(1200)
+    var redraws = 0
+    let still = st.$time.dropFirst().sink { _ in redraws += 1 }
+    await delay(500)
+    still.cancel()
+    st.pause()
+    st.player.currentItem?.forwardPlaybackEndTime = .invalid
+    check(redraws < 3, "No redraws after a short recording stops")
     st.seek(4)
     check(st.savePoint(at: 3.5), "Insert sync point")
     check(abs(st.stamp(3.5) - 4) < 0.001 && abs(st.scoreTime - 3.5) < 0.001, "Two-way timing")

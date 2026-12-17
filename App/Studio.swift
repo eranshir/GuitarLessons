@@ -239,6 +239,8 @@ struct PracticeScore {
   private var seekID = 0
   private var seeking = false
   private var stateObserver: NSKeyValueObservation?
+  private var displayLink: CADisplayLink?
+  private var lastFrame = 0.0
   let prefs =
     ProcessInfo.processInfo.arguments.contains("--self-test")
     ? UserDefaults(suiteName: "com.eranshir.GuitarLessons.checks")! : .standard
@@ -297,18 +299,12 @@ struct PracticeScore {
       forInterval: CMTime(value: 1, timescale: 45), queue: .main
     ) { [weak self] tick in
       MainActor.assumeIsolated {
-        guard let self, let d = self.lesson, self.playing, !self.tabOnly, self.stream == nil,
-          !self.seeking,
-          tick.seconds.isFinite
-        else { return }
-        if self.loop && tick.seconds >= self.b - 0.025 {
-          self.seek(self.a)
-        } else if tick.seconds >= d.duration - 0.04 {
-          self.pause()
-          self.time = d.duration
-        } else {
-          self.time = max(0, tick.seconds)
-        }
+        guard let self else { return }
+        // The display link stops while the window is hidden. Keep the loop, the end
+        // of the song and the clock running here.
+        self.advance(
+          to: tick.seconds,
+          showing: CACurrentMediaTime() - self.lastFrame > 0.1 ? tick.seconds : nil)
       }
     }
     let candidates =
@@ -319,6 +315,52 @@ struct PracticeScore {
     {
       open(d)
     }
+  }
+  // Decide loops and the end from the current position. Draw the tab at `shown`,
+  // or leave it alone if nil because the display link is already moving it.
+  private func advance(to seconds: Double, showing shown: Double?) {
+    guard let d = lesson, playing, !tabOnly, stream == nil, !seeking, seconds.isFinite else {
+      return
+    }
+    if loop && seconds >= b - 0.025 {
+      seek(a)
+    } else if seconds >= d.duration - 0.04 {
+      pause()
+      time = d.duration
+    } else if let shown {
+      time = max(0, min(shown, loop ? b : d.duration))
+    }
+  }
+  // Move the tab once per screen refresh. The player's timer counts media time, so
+  // it fires only 27 times a second at 60% speed.
+  private func startFrames() {
+    stopFrames()
+    guard let window = NSApp.windows.first(where: { $0.title == "Guitar Lessons" }) else { return }
+    let link = window.displayLink(target: self, selector: #selector(drawFrame(_:)))
+    // About 60 updates are smooth enough. Do not redraw at 120 Hz on ProMotion displays.
+    // Allow up to 80, or a 75 Hz display would drop to every second refresh.
+    link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 80, preferred: 60)
+    link.add(to: .main, forMode: .common)
+    displayLink = link
+    // Stop the timer from moving the tab back before the first frame arrives.
+    lastFrame = CACurrentMediaTime()
+  }
+  private func stopFrames() {
+    displayLink?.invalidate()
+    displayLink = nil
+    lastFrame = 0
+  }
+  @objc private func drawFrame(_ link: CADisplayLink) {
+    let now = CACurrentMediaTime()
+    lastFrame = now
+    // A recording can stop before the lesson ends. Do not redraw a still tab.
+    guard let timebase = player.currentItem?.timebase, CMTimebaseGetRate(timebase) > 0 else {
+      return
+    }
+    // Use the position at the moment when this frame appears on screen.
+    let ahead = min(0.05, max(0, link.targetTimestamp - now)) * CMTimebaseGetRate(timebase)
+    let position = CMTimebaseGetTime(timebase).seconds
+    advance(to: position, showing: position + ahead)
   }
   func reload() {
     let urls =
@@ -432,6 +474,7 @@ struct PracticeScore {
   }
   func pause() {
     playing = false
+    stopFrames()
     instrument.stop()
     player.pause()
     stream?.command()
@@ -451,6 +494,7 @@ struct PracticeScore {
       stream.command()
     } else {
       player.playImmediately(atRate: Float(speed))
+      startFrames()
     }
   }
   func setSpeed(_ s: Double) {
