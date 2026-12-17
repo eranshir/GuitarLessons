@@ -2,6 +2,7 @@
 
 import numpy as np
 
+import advice
 import lesson
 
 TUNING = [64, 59, 55, 50, 45, 40]
@@ -98,7 +99,7 @@ def chords(samples, duration):
     return TUNING, events
 
 
-def cues(events):
+def cues(events, language="en"):
     tips = []
     for i, event in enumerate(events):
         name = event["chord"]
@@ -110,19 +111,23 @@ def cues(events):
                 (n for n in notes if n["fret"] and n in following["notes"]), None
             )
             move = (
-                f"Keep string {same['string']} at fret {same['fret']} if comfortable."
+                advice.text(
+                    language, "keep", string=same["string"], fret=same["fret"]
+                )
                 if same
-                else "Form the next shape just above the strings before pressing."
+                else advice.text(language, "form")
             )
             title = f"{name} → {following['chord']}"
         else:
-            move = "Let each note ring. Check the high strings for muted notes."
-            title = f"Hold {name}"
+            move = advice.text(language, "ring")
+            title = advice.text(language, "hold", chord=name)
         tips.append(
             {
                 "time": event["time"],
                 "headline": title,
-                "body": f"Strum {name} from string {root}. {move}",
+                "body": advice.text(
+                    language, "strum", chord=name, string=root, move=move
+                ),
                 "chord": name,
             }
         )

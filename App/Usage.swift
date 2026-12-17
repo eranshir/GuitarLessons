@@ -37,7 +37,7 @@ extension Lesson {
     // Local chords, notes and tab imports never required an OpenAI request.
     let local =
       !detailed && !source.contains("Astra")
-      && !tips.contains { $0.headline == "Astra practice note" }
+      && !tips.contains { $0.headline == Tip.noteHeadline }
       && ["Estimated chords", "Estimated notes", "Tab · estimated timing"].contains(mode)
     return LessonUsage(partial: !local)
   }

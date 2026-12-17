@@ -12,6 +12,7 @@ import wave
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 
+import advice
 from usage import Meter
 from fractions import Fraction
 from pathlib import Path
@@ -262,6 +263,7 @@ def respond(body, key, timeout=240, meter=None):
 
 
 def teach(req):
+    language = advice.language(req)
     clip = Passage(req) if req.get("media") else None
     length = clip.length if clip else float(req["end"]) - float(req["start"])
     whole = req.get("whole")
@@ -276,11 +278,11 @@ def teach(req):
     elif whole:
         instructions = (
             "Teach a full guitar lesson on this recording. Use the audio. For video, inspect a few short visual samples "
-            "at important changes. Budget 48 frames total. Write practical instructions in English for the requested skill level. "
+            f"at important changes. Budget 48 frames total. Write practical instructions in {advice.LANGUAGES[language]} for the requested skill level. "
         )
     else:
         instructions = (
-            "Coach a guitarist in plain English. Inspect the provided passage. For video, request the audio and a few frames, "
+            f"Coach a guitarist in plain {advice.LANGUAGES[language]}. Inspect the provided passage. For video, request the audio and a few frames, "
             "at most 2 frames per second. Distinguish what you hear from inferred fingering. "
         )
     prompt = instructions + (
@@ -291,6 +293,7 @@ def teach(req):
         + "\n".join(req["notes"])
         + "\nQuestion: "
         + req["question"]
+        + advice.instruction(language, "the practice cue", body=155)
     )
     if whole:
         prompt = instructions + (
@@ -303,6 +306,7 @@ def teach(req):
             + "\n".join(req["notes"])
             + "\nGoal: "
             + req["question"]
+            + advice.instruction(language, "every headline and body", 38, 150)
         )
     content = [{"type": "input_text", "text": prompt}]
     body = {

@@ -191,7 +191,8 @@ struct SongPanel: View {
       rhythm: !detailed && rhythm,
       webHints: detailed && webHints && (!libraryHints || selection == nil),
       libraryHints: detailed && libraryHints,
-      libraryID: detailed && libraryHints ? selection?.id : nil)
+      libraryID: detailed && libraryHints ? selection?.id : nil,
+      language: AdviceLanguage.current.code)
     if input.libraryID != nil { input.track = selection?.track ?? -1 }
     if needsFile {
       guard let recording else { return }

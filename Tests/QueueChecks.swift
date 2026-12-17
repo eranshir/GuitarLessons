@@ -44,6 +44,30 @@ import Foundation
     let legacy = try JSONDecoder().decode(LessonInput.self, from: legacyData)
     check(
       legacy.libraryHints == nil && !legacy.webHints, "Old queued jobs retain their search policy")
+    check(
+      legacy.language == nil && legacy.request["language"] == nil,
+      "Old queued jobs keep English advice")
+    let japanese = LessonInput(action: "astra", link: link, language: "ja")
+    check(
+      japanese.request["language"] as? String == "ja"
+        && japanese != LessonInput(action: "astra", link: link)
+        && AdviceLanguage.ja.code == "ja",
+      "Advice language reaches the worker and separates jobs")
+    check(
+      LessonInput(action: "astra", link: link, language: AdviceLanguage.en.code) == legacy,
+      "An English job matches the same job from an older version")
+    let edited = Tip(time: 1, headline: Tip.joinHeadline, body: "Mine", chord: "C").shown(in: .ja)
+    let note = Tip(time: 1, headline: Tip.noteHeadline, body: "Mine", chord: "C").shown(in: .ja)
+    let tab = Tip(time: 1, headline: Tip.tabHeadline, body: "", chord: "C").shown(in: .ja)
+    check(
+      tab.headline == "TAB に合わせて弾こう" && edited.headline == "つなぎ目を確かめよう" && edited.body == "Mine"
+        && note.headline == "Astra の練習メモ" && note.body == "Mine",
+      "Keep the body that a person or Astra wrote")
+    let join = Tip(time: 1, headline: Tip.joinHeadline, body: Tip.joinBody, chord: "C")
+    check(
+      join.shown(in: .ja).headline == "つなぎ目を確かめよう" && join.shown(in: .ja).body != join.body
+        && join.shown(in: .fr).headline == join.headline,
+      "Translate a saved join warning only on screen")
     let clock = Date(timeIntervalSince1970: 1000)
     var job = LessonJob(
       id: UUID(), input: LessonInput(action: "astra"), name: "Test", state: .running, started: clock

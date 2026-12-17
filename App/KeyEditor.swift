@@ -81,6 +81,7 @@ struct SettingsPanel: View {
   @EnvironmentObject var st: Studio
   @StateObject private var entry = KeyEntry()
   @State private var policies = false
+  @AppStorage(AdviceLanguage.key) private var language = AdviceLanguage.en
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
       Text("Settings").font(.title.bold())
@@ -94,6 +95,16 @@ struct SettingsPanel: View {
         "Guitar Lessons is free and open source. OpenAI charges separately for Astra. You can play and edit lessons without a key."
       )
       .foregroundStyle(Color.dim).fixedSize(horizontal: false, vertical: true)
+      Divider()
+      HStack {
+        Text("Advice language").font(.headline)
+        Spacer()
+        Picker("Advice language", selection: $language) {
+          ForEach(AdviceLanguage.allCases, id: \.self) { Text(verbatim: $0.name).tag($0) }
+        }.pickerStyle(.menu).labelsHidden().frame(width: 190, alignment: .trailing)
+      }
+      Text("Astra uses this language for new lessons and answers. Other advice is available in English and Japanese.")
+        .foregroundStyle(Color.dim).fixedSize(horizontal: false, vertical: true)
       Divider()
       TabFolderSettings()
       #if canImport(Sparkle)

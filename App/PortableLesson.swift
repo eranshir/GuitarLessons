@@ -38,7 +38,7 @@ struct PortableLesson: Codable {
       tips: includeText
         ? d.tips
         : d.tips.map {
-          Tip(time: $0.time, headline: "Follow the tab", body: "", chord: $0.chord)
+          Tip(time: $0.time, headline: Tip.tabHeadline, body: "", chord: $0.chord)
         }, delay: delay, sync: sync)
   }
 

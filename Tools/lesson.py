@@ -10,6 +10,7 @@ from pathlib import Path
 
 import guitarpro
 import numpy as np
+import advice
 import usage
 
 HERE = Path(__file__).resolve().parent
@@ -280,16 +281,19 @@ def transcribe(audio):
     return tuning, events
 
 
-def practice(events, duration, sections):
+def practice(events, duration, sections, language="en"):
     if not sections or sections[0]["time"] > 3:
-        sections.insert(0, {"time": 0, "name": "Opening"})
+        sections.insert(0, {"time": 0, "name": advice.text(language, "opening")})
     sections[0]["time"] = 0
     if len(sections) == 1:
         for i in range(30, int(duration - 5), 30):
             e = next((e for e in events if e["time"] >= i), None)
             if e and e["time"] - sections[-1]["time"] > 6:
                 sections.append(
-                    {"time": e["time"], "name": f"Part {len(sections) + 1}"}
+                    {
+                        "time": e["time"],
+                        "name": advice.text(language, "part", number=len(sections) + 1),
+                    }
                 )
     tips = []
     for i in np.arange(0, duration, 9.0):
@@ -298,44 +302,29 @@ def practice(events, duration, sections):
         fx = {n["tech"] for n in notes}
         frets = [n["fret"] for n in notes if n["fret"]]
         if not notes:
-            title, body = "Listen first", "Count along until the guitar comes back in."
+            cue = advice.text(language, "listen")
         elif "b" in fx:
             f = next(n["fret"] for n in notes if n["tech"] == "b")
-            title, body = (
-                "Control the bend",
-                f"Listen for the target pitch at fret {f}. Support the bend with a second finger and release it slowly.",
-            )
+            cue = advice.text(language, "bend", fret=f)
         elif "h/p" in fx:
-            title, body = (
-                "Connect the notes",
-                "Pick the first note. Use the fretting hand for the next note and keep both notes at the same volume.",
-            )
+            cue = advice.text(language, "connect")
         elif "/" in fx:
-            title, body = (
-                "Keep the slide smooth",
-                "Keep even pressure on the string. Look at the target fret before you move.",
-            )
+            cue = advice.text(language, "slide")
         elif frets and max(frets) - min(frets) > 4:
-            title, body = (
-                "Plan the position change",
-                f"This passage spans frets {min(frets)} to {max(frets)}. Loop the jump slowly and aim for a quiet shift.",
-            )
+            cue = advice.text(language, "shift", low=min(frets), high=max(frets))
         elif any(len(e["notes"]) > 1 for e in group):
-            title, body = (
-                "Build the grip",
-                "Play each string separately. Then sound the notes together and listen for any muted strings.",
-            )
+            cue = advice.text(language, "grip")
         else:
-            title, body = (
-                "Find the pulse",
-                "Play the line at half speed. Match the spaces between notes before you increase the speed.",
-            )
+            cue = advice.text(language, "pulse")
         chord = next((e["chord"] for e in group if e.get("chord")), "")
-        tips.append({"time": float(i), "headline": title, "body": body, "chord": chord})
+        tips.append(
+            {"time": float(i), "headline": cue[0], "body": cue[1], "chord": chord}
+        )
     return sections, tips
 
 
 def create(req, anchors=None):
+    language = advice.language(req)
     media = Path(req["media"]).expanduser().resolve(strict=True)
     audio, video, duration = decode(media)
     sections = []
@@ -376,11 +365,11 @@ def create(req, anchors=None):
         tuning, events = transcribe(audio)
         title, artist = media.stem, "Local recording"
         source, mode = "Basic Pitch · standard tuning", "Estimated notes"
-    sections, tips = practice(events, duration, sections)
+    sections, tips = practice(events, duration, sections, language)
     if req.get("rhythm"):
         from rhythm import cues
 
-        tips = cues(events)
+        tips = cues(events, language)
     result = {
         "id": str(uuid.uuid4()),
         "usage": usage.empty(),

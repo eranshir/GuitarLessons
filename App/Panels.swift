@@ -128,7 +128,8 @@ struct ImportPanel: View {
     if queue.submit(
       LessonInput(
         action: "local", media: media.path, title: title, artist: artist,
-        tab: tab?.path ?? "", track: track, askAfterImport: askAfterImport))
+        tab: tab?.path ?? "", track: track, askAfterImport: askAfterImport,
+        language: AdviceLanguage.current.code))
     {
       self.media = nil
       load(nil)
@@ -463,7 +464,7 @@ struct CoachPanel: View {
             var updated = st.lesson ?? d
             let t = st.scoreTime
             let tip = Tip(
-              time: t, headline: "Astra practice note", body: String(answer.prefix(165)),
+              time: t, headline: Tip.noteHeadline, body: String(answer.prefix(165)),
               chord: d.tip(t).chord)
             updated.tips.removeAll { abs($0.time - t) < 0.001 }
             updated.tips.append(tip)
@@ -504,7 +505,7 @@ struct CoachPanel: View {
                 "action": "coach", "media": media, "video": d.video, "start": start, "end": end,
                 "notes": rows, "tuning": d.tuning, "key": try entry.valueForRequest(),
                 "question": whole ? goal : question,
-                "whole": whole,
+                "whole": whole, "language": AdviceLanguage.current.rawValue,
               ]
               if whole {
                 generated = try await Worker.run(request, as: [Tip].self, usage: { spent = $0 })

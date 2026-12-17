@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct HandGuide: View {
+  @AppStorage(AdviceLanguage.key) private var language = AdviceLanguage.en
   @EnvironmentObject var st: Studio
   let score: PracticeScore
   let t: Double
@@ -66,7 +67,7 @@ struct HandGuide: View {
                 Text("\(plan.grips[j].position)").foregroundStyle(Color.mint)
               }
             }.font(.system(size: 15, weight: .semibold, design: .rounded))
-            Text(plan.cue(index)).foregroundStyle(Color.ink)
+            Text(plan.cue(index, language: language.rawValue)).foregroundStyle(Color.ink)
               .font(.system(size: 13)).lineLimit(4).minimumScaleFactor(0.82)
               .frame(maxWidth: .infinity, alignment: .leading)
             if let j = change {
@@ -88,6 +89,7 @@ struct HandGuide: View {
 }
 
 private struct GripDetail: View {
+  @AppStorage(AdviceLanguage.key) private var language = AdviceLanguage.en
   @Environment(\.dismiss) var dismiss
   @EnvironmentObject var st: Studio
   let score: PracticeScore
@@ -115,7 +117,7 @@ private struct GripDetail: View {
       Text(
         "The highlighted area shows the hand position. Its first fret is the resting position for your index finger."
       ).foregroundStyle(Color.dim)
-      Text(score.hand.cue(i)).foregroundStyle(Color.gold).fixedSize(
+      Text(score.hand.cue(i, language: language.rawValue)).foregroundStyle(Color.gold).fixedSize(
         horizontal: false, vertical: true)
       Divider()
       HStack {

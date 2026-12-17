@@ -40,6 +40,8 @@ import Foundation
       "Hold position through the fill")
     check(plan.nextShift[0] == 4 && plan.nextShift[4] == nil, "Preview the next shift")
     check(plan.cue(0).contains("Hammer"), "Hammer-on instruction")
+    check(plan.cue(0, language: "ja").contains("ハンマリング"), "Japanese hammer-on instruction")
+    check(plan.cue(0, language: "fr") == plan.cue(0), "Use English without a translation")
     let release = [
       event(0, [(2, 13, "h/p")]), event(0.2, [(2, 12, "")]), event(0.5, [(2, 15, "b")]),
     ]
@@ -133,6 +135,7 @@ import Foundation
           let e = events[i]
           let g = p.grips[i]
           precondition(e.notes.count == g.fingers.count && !p.cue(i).isEmpty)
+          precondition(!p.cue(i, language: "ja").contains("finger"))
           if let j = p.nextShift[i] { precondition(j > i && p.grips[j].position != g.position) }
           for (n, f) in zip(e.notes, g.fingers) {
             if f == .thumb { precondition(thumb && n.string == 6) }

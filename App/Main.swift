@@ -248,6 +248,7 @@ struct Workspace: View {
   }
 }
 struct Practice: View {
+  @AppStorage(AdviceLanguage.key) private var language = AdviceLanguage.en
   @EnvironmentObject var st: Studio
   let score: PracticeScore
   private var d: Lesson { score.lesson }
@@ -376,7 +377,7 @@ struct Practice: View {
               Text("·  Click a note to jump").foregroundStyle(Color.dim).font(.system(size: 12))
             }
             Spacer()
-            let checks = d.tips.filter { $0.headline == "Check this transition" }
+            let checks = d.tips.filter { $0.headline == Tip.joinHeadline }
             if !checks.isEmpty {
               Menu("Review joins (\(checks.count))") {
                 ForEach(checks.indices, id: \.self) { k in
@@ -415,7 +416,8 @@ struct Practice: View {
     }
   }
   func guidance(_ tip: Tip, section: Int, bar: Int) -> some View {
-    VStack(alignment: .leading, spacing: 9) {
+    let shown = tip.shown(in: language)
+    return VStack(alignment: .leading, spacing: 9) {
       HStack {
         Text(d.sections[section].name.uppercased()).tracking(1.4).foregroundStyle(Color.gold)
         if d.detailed { SmallLabel("· " + (d.publicID == nil ? "Both hands" : "Community")) }
@@ -423,9 +425,9 @@ struct Practice: View {
         Spacer()
       }.font(.system(size: 11, weight: .bold))
       Spacer(minLength: 0)
-      Text(tip.headline).font(.system(size: 24, weight: .semibold, design: .serif)).lineLimit(2)
+      Text(shown.headline).font(.system(size: 24, weight: .semibold, design: .serif)).lineLimit(2)
         .minimumScaleFactor(0.72)
-      Text(tip.body).font(.system(size: 15)).lineLimit(4).minimumScaleFactor(0.85).foregroundStyle(
+      Text(shown.body).font(.system(size: 15)).lineLimit(4).minimumScaleFactor(0.85).foregroundStyle(
         Color(rgb: 0xD0D3D6)
       ).lineSpacing(3)
         .fixedSize(horizontal: false, vertical: true)

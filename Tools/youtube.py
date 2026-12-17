@@ -214,6 +214,7 @@ def create(request, progress=lambda stage: None):
                 "title": info.get("title") or identifier,
                 "artist": info.get("artist") or info.get("uploader") or "YouTube",
                 "rhythm": request.get("rhythm", False),
+                "language": request.get("language"),
             }
         )
         data["media"] = ""

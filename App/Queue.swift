@@ -9,6 +9,7 @@ struct LessonInput: Codable, Equatable {
   var rhythm = false, webHints = false, askAfterImport = false
   var libraryHints: Bool?
   var libraryID: String?
+  var language: String?
   var label: String {
     if !title.isEmpty { return title }
     if !media.isEmpty { return URL(fileURLWithPath: media).lastPathComponent }
@@ -26,6 +27,7 @@ struct LessonInput: Codable, Equatable {
     var fields: [String: Any] = [
       "action": action, "link": link, "rhythm": rhythm, "webHints": webHints,
     ]
+    if let language { fields["language"] = language }
     if action == "astra" {
       fields["workers"] = workers ?? 1
       fields["libraryHints"] = libraryHints == true

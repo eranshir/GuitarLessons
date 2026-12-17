@@ -8,6 +8,7 @@ import uuid
 
 import numpy as np
 
+import advice
 import coach
 import lesson
 import youtube
@@ -288,6 +289,7 @@ def create(req, progress):
 
 
 def transcribe(req, progress, media, title, artist):
+    language = advice.language(req)
     audio, video, duration = lesson.decode(media)
     with media.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
@@ -315,6 +317,9 @@ def transcribe(req, progress, media, title, artist):
             + hashlib.sha256(json.dumps(selection).encode()).hexdigest()[:24]
             + "-"
         )
+    if language != "en":
+        # Do not resume a checkpoint with tips in another language.
+        prefix = language + "-" + prefix
     cache = lesson.ROOT / "Analysis" / (prefix + digest)
     cache.mkdir(exist_ok=True, parents=True)
     meter = Meter(cache)
@@ -374,7 +379,11 @@ def transcribe(req, progress, media, title, artist):
                     video,
                     0,
                     duration,
-                    OVERVIEW + advisory,
+                    OVERVIEW
+                    + advice.instruction(
+                        language, "the part, approach and short section names"
+                    )
+                    + advisory,
                     MAP,
                     meter,
                 ),
@@ -396,10 +405,11 @@ def transcribe(req, progress, media, title, artist):
         lo, hi = (origin, end) if overlap else (left, right)
         prompt = (
             TRANSCRIBE
+            + advice.instruction(language, "every tip headline and body", 40, 160)
             + f"\nReturn attacks from {lo - origin:.6f}s inclusive to {hi - origin:.6f}s exclusive. The clip starts at {origin:.4f}s in the song. Map times are song-relative. All output times are clip-relative."
             + f" Include a practice cue within {left - origin:.6f}s to {right - origin:.6f}s if this section has notes."
             + "\nSong map: "
-            + json.dumps(plan)
+            + json.dumps(plan, ensure_ascii=language == "en")
             + advisory
         )
         if overlap:
@@ -499,6 +509,7 @@ def fix(req):
         + json.dumps([req["tuning"], req["capo"], req["events"]])
         + "\nUser correction: "
         + req["instruction"][:1600]
+        + advice.instruction(advice.language(req), "the explanation")
     )
     proposal = ask(
         req["key"],

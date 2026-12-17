@@ -384,6 +384,7 @@ struct EditTab: View {
       }
       let request: [String: Any] = [
         "action": "fix", "key": try key.valueForRequest(),
+        "language": AdviceLanguage.current.rawValue,
         "media": recording ? d.localMedia : "", "video": d.video, "tuning": d.tuning,
         "capo": d.capo ?? 0,
         "instruction": instruction, "start": start, "end": end, "left": left - start,

@@ -309,40 +309,159 @@ struct HandPlan {
   }
 }
 
+// What the hand should do at one event. Add a function to translate these cues.
+enum HandCue {
+  case check
+  case hold(chord: String, string: Int)
+  case pick(string: Int, fret: Int)
+  case free(open: Bool, index: Int)
+  case bend(fret: Int)
+  case tie(Finger, fret: Int)
+  case slide(Finger, string: Int, from: Int, to: Int)
+  case pullToOpen(fret: Int)
+  case hammer(Finger, fret: Int, onto: Finger, target: Int)
+  case pull(Finger, fret: Int, to: Finger, target: Int)
+  case barre(Finger, strings: ClosedRange<Int>, fret: Int)
+  case thumb(fret: Int)
+  case shift(fret: Int)
+  case keep(Finger, string: Int, fret: Int)
+  case index(string: Int, fret: Int)
+  case place(Finger, string: Int, fret: Int, index: Int)
+  case form(fret: Int)
+
+  func text(_ language: String) -> String { language == "ja" ? japanese : english }
+
+  private var english: String {
+    switch self {
+    case .check:
+      return "Check this grip. Try the notes separately before playing them together."
+    case .hold(let chord, let string):
+      return "Hold the \(chord.isEmpty ? "" : chord + " ")shape. Let string \(string) ring open."
+    case .pick(let string, let fret):
+      return "Pick string \(string) at fret \(fret). Keep the other fingers down."
+    case .free(let open, let index):
+      return (open ? "Let the open strings ring." : "Mute with a light touch.")
+        + (index > 0 ? " Prepare your index at fret \(index)." : "")
+    case .bend(let fret):
+      return "Bend with your ring finger at fret \(fret). Support it with your middle finger."
+    case .tie(let finger, let fret):
+      return
+        "Keep your \(finger.name.lowercased()) finger on fret \(fret). Let the note ring without picking again."
+    case .slide(let finger, let string, let start, let end):
+      return
+        "Slide from \(start) to \(end) with your \(finger.name.lowercased()) finger. Keep it on string \(string)."
+    case .pullToOpen(let fret):
+      return "Pull off fret \(fret). Let the open string ring."
+    case .hammer(let held, let fret, let next, let target):
+      return
+        "Hold fret \(fret) with finger \(held.symbol). Hammer onto \(target) with finger \(next.symbol)."
+    case .pull(let held, let fret, let next, let target):
+      return
+        "Set finger \(next.symbol) on fret \(target) first. Pull off fret \(fret) with finger \(held.symbol)."
+    case .barre(let finger, let strings, let fret):
+      return
+        "Lay your \(finger.name.lowercased()) finger across strings \(strings.lowerBound)–\(strings.upperBound) at fret \(fret)."
+    case .thumb(let fret):
+      return
+        "Use your thumb on the low string at fret \(fret). Keep your fingers free for the high strings."
+    case .shift(let fret):
+      return "Look ahead to fret \(fret). Release pressure and move your hand as a unit."
+    case .keep(let finger, let string, let fret):
+      return
+        "Keep finger \(finger.symbol) on string \(string) at fret \(fret) through the change."
+    case .index(let string, let fret):
+      return "Place your index on string \(string) at fret \(fret). Keep the other fingers close."
+    case .place(let finger, let string, let fret, let index):
+      return
+        "\(finger.name) finger on string \(string), fret \(fret). Keep your index near fret \(index)."
+    case .form(let fret):
+      return
+        "Form the grip around fret \(fret). Check each string before playing the notes together."
+    }
+  }
+
+  private var japanese: String {
+    func name(_ finger: Finger) -> String {
+      switch finger {
+      case .index: return "人差し指"
+      case .middle: return "中指"
+      case .ring: return "薬指"
+      case .little: return "小指"
+      case .thumb: return "親指"
+      case .mute, .open, .unknown: return "指"
+      }
+    }
+    switch self {
+    case .check:
+      return "この押さえ方はうまく推定できませんでした。1音ずつ鳴らして確かめてから、まとめて弾いてみましょう。"
+    case .hold(let chord, let string):
+      return "\(chord.isEmpty ? "今の形" : chord + " の形")を押さえたまま、\(string)弦を開放で響かせましょう。"
+    case .pick(let string, let fret):
+      return "\(string)弦\(fret)フレットを弾きます。ほかの指は離さず、押さえたままにしましょう。"
+    case .free(let open, let index):
+      return (open ? "開放弦をきれいに響かせましょう。" : "弦に軽く触れて、音を止めましょう。")
+        + (index > 0 ? "人差し指は\(index)フレットの近くで待たせておきます。" : "")
+    case .bend(let fret):
+      return "\(fret)フレットを薬指でチョーキングします。中指も添えると、楽に持ち上がります。"
+    case .tie(let finger, let fret):
+      return "\(name(finger))を\(fret)フレットに置いたまま、弾き直さずに音を伸ばしましょう。"
+    case .slide(let finger, let string, let start, let end):
+      return "\(name(finger))で\(string)弦を\(start)から\(end)フレットまでスライドしましょう。"
+    case .pullToOpen(let fret):
+      return "\(fret)フレットからプリングして、開放弦を響かせましょう。"
+    case .hammer(let held, let fret, let next, let target):
+      return "\(name(held))で\(fret)フレットを押さえたまま、\(name(next))で\(target)フレットをハンマリングしましょう。"
+    case .pull(let held, let fret, let next, let target):
+      return "先に\(name(next))を\(target)フレットに置いておきます。\(name(held))で\(fret)フレットからプリングしましょう。"
+    case .barre(let finger, let strings, let fret):
+      return
+        "\(name(finger))を寝かせて、\(fret)フレットの\(strings.lowerBound)〜\(strings.upperBound)弦をまとめて押さえましょう。"
+    case .thumb(let fret):
+      return "低音弦の\(fret)フレットは、ネックの上から親指で押さえます。ほかの指は高音弦に使いましょう。"
+    case .shift(let fret):
+      return "次は\(fret)フレットへ移ります。力を抜いて、手の形を保ったまま動かしましょう。"
+    case .keep(let finger, let string, let fret):
+      return "\(name(finger))は\(string)弦\(fret)フレットに残したまま、次の形へ移りましょう。"
+    case .index(let string, let fret):
+      return "人差し指で\(string)弦\(fret)フレットを押さえます。ほかの指も弦から離しすぎないようにしましょう。"
+    case .place(let finger, let string, let fret, let index):
+      return "\(name(finger))で\(string)弦\(fret)フレットを押さえます。人差し指は\(index)フレットの近くに置いておきましょう。"
+    case .form(let fret):
+      return "\(fret)フレットのあたりで形を作ります。1弦ずつ鳴るか確かめてから、まとめて弾きましょう。"
+    }
+  }
+}
+
 extension HandPlan {
-  func cue(_ i: Int) -> String {
+  func cue(_ i: Int, language: String = "en") -> String { advice(i).text(language) }
+  func advice(_ i: Int) -> HandCue {
     let grip = grips[i]
     let e = events[i]
     guard grip.reliable else {
-      return "Check this grip. Try the notes separately before playing them together."
+      return .check
     }
     let next = i + 1 < events.count ? events[i + 1] : nil
     let sounding = e.notes.indices.filter { grip.fingers[$0].rawValue > 0 }
     let held = heldFrets(i, at: e.time)
     if !held.isEmpty && e.notes.count == 1, let n = e.notes.first {
-      let shape = (e.chord ?? "").isEmpty ? "the shape" : "the " + (e.chord ?? "") + " shape"
       if n.fret == 0 {
-        return "Hold \(shape). Let string \(n.string) ring open."
+        return .hold(chord: e.chord ?? "", string: n.string)
       }
       if held.count > 1 && n.tech.isEmpty {
-        return "Pick string \(n.string) at fret \(n.fret). Keep the other fingers down."
+        return .pick(string: n.string, fret: n.fret)
       }
     }
     if sounding.isEmpty {
-      let action =
-        grip.fingers.contains(.open) ? "Let the open strings ring." : "Mute with a light touch."
-      guard grip.position > 0 else { return action }
-      return action + " Prepare your index at fret \(grip.position)."
+      return .free(open: grip.fingers.contains(.open), index: max(0, grip.position))
     }
     for k in sounding {
       let n = e.notes[k]
       let f = grip.fingers[k]
       if n.tech == "b" && f == .ring {
-        return "Bend with your ring finger at fret \(n.fret). Support it with your middle finger."
+        return .bend(fret: n.fret)
       }
       if n.tech == "tie" {
-        return
-          "Keep your \(f.name.lowercased()) finger on fret \(n.fret). Let the note ring without picking again."
+        return .tie(f, fret: n.fret)
       }
       if let next, next.time - e.time < 1.5,
         let j = next.notes.firstIndex(where: {
@@ -352,33 +471,27 @@ extension HandPlan {
         let target = next.notes[j]
         let g = grips[i + 1].fingers[j]
         if n.tech == "/" && f == g {
-          return
-            "Slide from \(n.fret) to \(target.fret) with your \(f.name.lowercased()) finger. Keep it on string \(n.string)."
+          return .slide(f, string: n.string, from: n.fret, to: target.fret)
         }
         if n.tech == "h/p" && target.fret == 0 {
-          return "Pull off fret \(n.fret). Let the open string ring."
+          return .pullToOpen(fret: n.fret)
         }
         if n.tech == "h/p" && g.rawValue > 0 && f != g {
           if target.fret > n.fret {
-            return
-              "Hold fret \(n.fret) with finger \(f.symbol). Hammer onto \(target.fret) with finger \(g.symbol)."
+            return .hammer(f, fret: n.fret, onto: g, target: target.fret)
           }
-          return
-            "Set finger \(g.symbol) on fret \(target.fret) first. Pull off fret \(n.fret) with finger \(f.symbol)."
+          return .pull(f, fret: n.fret, to: g, target: target.fret)
         }
       }
     }
     if let bar = grip.barre(e) {
-      return
-        "Lay your \(bar.finger.name.lowercased()) finger across strings \(bar.lower)–\(bar.upper) at fret \(bar.fret)."
+      return .barre(bar.finger, strings: bar.lower...bar.upper, fret: bar.fret)
     }
     if let k = grip.fingers.firstIndex(of: .thumb) {
-      return
-        "Use your thumb on the low string at fret \(e.notes[k].fret). Keep your fingers free for the high strings."
+      return .thumb(fret: e.notes[k].fret)
     }
     if let j = nextShift[i], events[j].time - e.time < 0.85 {
-      return
-        "Look ahead to fret \(grips[j].position). Release pressure and move your hand as a unit."
+      return .shift(fret: grips[j].position)
     }
     if let next, next.time - e.time < 1 {
       for k in sounding {
@@ -387,8 +500,7 @@ extension HandPlan {
         if let j = next.notes.firstIndex(where: { $0.fret == n.fret && $0.string == n.string }),
           grips[i + 1].fingers[j] == f
         {
-          return
-            "Keep finger \(f.symbol) on string \(n.string) at fret \(n.fret) through the change."
+          return .keep(f, string: n.string, fret: n.fret)
         }
       }
     }
@@ -396,14 +508,11 @@ extension HandPlan {
       let n = e.notes[k]
       let f = grip.fingers[k]
       if f == .index {
-        return
-          "Place your index on string \(n.string) at fret \(n.fret). Keep the other fingers close."
+        return .index(string: n.string, fret: n.fret)
       }
-      return
-        "\(f.name) finger on string \(n.string), fret \(n.fret). Keep your index near fret \(grip.position)."
+      return .place(f, string: n.string, fret: n.fret, index: grip.position)
     }
-    return
-      "Form the grip around fret \(grip.position). Check each string before playing the notes together."
+    return .form(fret: grip.position)
   }
 }
 

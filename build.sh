@@ -28,7 +28,7 @@ fi
 mkdir -p "$dest/Contents/MacOS" "$dest/Contents/Resources" build/AppIcon.iconset
 bundle="$dest/Contents/Resources"
 cp LICENSE NOTICE Website/{privacy,terms,community}.md "$bundle/"
-cp Tools/{lesson,coach,youtube,rhythm,astra,usage,tab_hints,tab_library,analysis_time,passages}.py "$bundle/"
+cp Tools/{lesson,advice,coach,youtube,rhythm,astra,usage,tab_hints,tab_library,analysis_time,passages}.py "$bundle/"
 # Remove the previous edition from incremental development builds.
 rm -f "$bundle/Tabs.sqlite" "$bundle/Library licenses.txt" "$dest/Contents/MacOS/TabLibrary"
 (cd Tools/Catalog && npm ci --ignore-scripts --no-fund --no-audit)
